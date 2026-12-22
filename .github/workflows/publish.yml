@@ -1,0 +1,76 @@
+name: Publish a branch to dev
+run-name: Publish ${{ inputs.branch || 'the branch in branch.txt' }}
+
+on:
+  push:
+    branches: [main]
+    paths: [branch.txt, .github/workflows/publish.yml]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch of tonetower.github.io (empty = the one in branch.txt)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-site
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Choose the branch
+        id: choose
+        env:
+          INPUT: ${{ inputs.branch }}
+        run: |
+          branch="${INPUT:-$(head -n 1 branch.txt)}"
+          branch="$(printf '%s' "$branch" | tr -d '[:space:]')"
+          test -n "$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tonetower/tonetower.github.io
+          ref: ${{ steps.choose.outputs.branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Turn off visit statistics
+        run: |
+          # Dev has the same origin as the live site, so the game's own check does not exclude it.
+          grep -qF "location.origin === 'https://tonetower.github.io'" src/analytics.ts
+          sed -i "s|location.origin === 'https://tonetower.github.io'|location.origin === 'https://dev.invalid'|" src/analytics.ts
+      - run: npm ci
+      - run: npm run build
+      - name: Record the version
+        env:
+          BRANCH: ${{ steps.choose.outputs.branch }}
+        run: |
+          echo "$BRANCH $(git rev-parse HEAD)" | tee dist/version.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
