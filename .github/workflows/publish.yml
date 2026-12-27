@@ -51,6 +51,12 @@ jobs:
           sed -i "s|location.origin === 'https://tonetower.github.io'|location.origin === 'https://dev.invalid'|" src/analytics.ts
       - run: npm ci
       - run: npm run build
+      - name: Show dev's own link previews
+        run: |
+          # Chats read the picture and the page from these tags, which name the live site.
+          # The canonical link stays, so that search engines keep to the live site.
+          find dist -name '*.html' -exec sed -i -E '/(og:url|og:image|twitter:image)"/s|https://tonetower.github.io/|https://tonetower.github.io/dev/|' {} +
+          grep -q 'og:image" content="https://tonetower.github.io/dev/assets/' dist/mandarin/index.html
       - name: Record the version
         env:
           BRANCH: ${{ steps.choose.outputs.branch }}
