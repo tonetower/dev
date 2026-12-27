@@ -1,6 +1,8 @@
 # Tone Tower dev site
 
-Publishes one branch of [tonetower.github.io](https://github.com/tonetower/tonetower.github.io) to https://tonetower.github.io/dev/ so it can be tried on real devices before merging. The code itself lives in that repository.
+This is only the test site. To play Tone Tower, go to **https://tonetower.github.io/**.
+
+This repository publishes one branch of [tonetower.github.io](https://github.com/tonetower/tonetower.github.io) to https://tonetower.github.io/dev/ so it can be tried on real devices before merging. The code itself lives in that repository.
 
 ## Choose what is on dev
 
